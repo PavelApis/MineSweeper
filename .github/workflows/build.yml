@@ -9,6 +9,13 @@ on:
 jobs:
   build:
     runs-on: ${{ matrix.os }}
+    env:
+      # Resolver 1.x and 2.x use different property prefixes.
+      MAVEN_OPTS: >-
+        -Daether.connector.http.retryHandler.count=5
+        -Daether.connector.http.retryHandler.interval=15000
+        -Daether.transport.http.retryHandler.count=5
+        -Daether.transport.http.retryHandler.interval=15000
     strategy:
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
@@ -30,12 +37,6 @@ jobs:
            path: ~/.sonar/cache
            key: ${{ runner.os }}-sonar
            restore-keys: ${{ runner.os }}-sonar
-      -   name: Cache Maven packages
-          uses: actions/cache@v3
-          with:
-           path: ~/.m2
-           key: ${{ runner.os }}-m2-${{ hashFiles('**/pom.xml') }}
-           restore-keys: ${{ runner.os }}-m2
       - name: Build with Maven Ubuntu
         if: matrix.os == 'ubuntu-latest'
         run: xvfb-run -a mvn -B verify
