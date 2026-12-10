@@ -1,83 +1,113 @@
 package io.github.pavelapis.minesweeper.frames;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import java.awt.*;
+import java.util.Arrays;
 import javax.swing.*;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @SuppressWarnings("PMD.BeanMembersShouldSerialize")
 class WelcomeFrameTest {
 
     private WelcomeFrame welcomeFrame;
-    private Component[] components;
+    private JComboBox<?> difficultyInput;
+    private JTextField rowInputField;
+    private JTextField columnInputField;
+    private JTextField minesInputField;
+    private JButton startGame;
+    private JLabel feedback;
 
     @BeforeEach
     void createFrameAndGetComponents() {
         welcomeFrame = new WelcomeFrame();
-        final Component introPanelComp = welcomeFrame.getContentPane().getComponent(0);
-        assertThat(introPanelComp).isInstanceOf(JPanel.class);
-        final JPanel introPanel = (JPanel) introPanelComp;
-        components = introPanel.getComponents();
+        final JPanel introPanel = (JPanel) welcomeFrame.getContentPane().getComponent(0);
+        final JPanel inputs = (JPanel) introPanel.getComponent(0);
+        difficultyInput = (JComboBox<?>) inputs.getComponent(1);
+        rowInputField = (JTextField) inputs.getComponent(3);
+        columnInputField = (JTextField) inputs.getComponent(5);
+        minesInputField = (JTextField) inputs.getComponent(7);
+        final JPanel actions = (JPanel) introPanel.getComponent(1);
+        final JPanel startPanel = (JPanel) actions.getComponent(0);
+        startGame = (JButton) startPanel.getComponent(0);
+        feedback = (JLabel) actions.getComponent(1);
+    }
+
+    @AfterEach
+    void closeWindows() {
+        welcomeFrame.dispose();
+        Arrays.stream(Window.getWindows()).filter(GameFrame.class::isInstance).forEach(Window::dispose);
     }
 
     @Test
-    void testWelcomeFrameComponents() {
-        assertThat(components).hasSize(7);
+    void startsOnEasy() {
+        assertThat(difficultyInput.getSelectedItem()).hasToString("Easy");
+        assertThat(rowInputField.getText()).isEqualTo("10");
+        assertThat(columnInputField.getText()).isEqualTo("10");
+        assertThat(minesInputField.getText()).isEqualTo("10");
+    }
 
-        assertThat(components[0]).isInstanceOf(JLabel.class);
-        assertThat(components[1]).isInstanceOf(JTextField.class);
+    @ParameterizedTest
+    @CsvSource({"0, Easy, 10, 10, 10", "1, Medium, 16, 16, 40", "2, Hard, 16, 30, 99"})
+    void presetsFillAndLockFields(final int index, final String name, final String rows,
+                                  final String columns, final String mines) {
+        difficultyInput.setSelectedIndex(3);
+        difficultyInput.setSelectedIndex(index);
 
-        assertThat(components[2]).isInstanceOf(JLabel.class);
-        assertThat(components[3]).isInstanceOf(JTextField.class);
-
-        assertThat(components[4]).isInstanceOf(JLabel.class);
-        assertThat(components[5]).isInstanceOf(JTextField.class);
-
-        assertThat(components[6]).isInstanceOf(JButton.class);
+        assertThat(difficultyInput.getSelectedItem()).hasToString(name);
+        assertThat(rowInputField.getText()).isEqualTo(rows);
+        assertThat(columnInputField.getText()).isEqualTo(columns);
+        assertThat(minesInputField.getText()).isEqualTo(mines);
+        assertThat(rowInputField.isEditable()).isFalse();
+        assertThat(columnInputField.isEditable()).isFalse();
+        assertThat(minesInputField.isEditable()).isFalse();
     }
 
     @Test
-    void testComponentsTexts() {
-        final JLabel rowInputLabel = (JLabel) components[0];
-        assertThat(rowInputLabel.getText()).isEqualTo("Enter number of rows: ");
-        final JLabel columnInputLabel = (JLabel) components[2];
-        assertThat(columnInputLabel.getText()).isEqualTo("Enter number of columns: ");
-        final JLabel minesInputLabel = (JLabel) components[4];
-        assertThat(minesInputLabel.getText()).isEqualTo("Enter number of mines: ");
-        final JButton startGame = (JButton) components[6];
-        assertThat(startGame.getText()).isEqualTo("Start Game");
+    void customUnlocksTheCurrentValues() {
+        difficultyInput.setSelectedIndex(2);
+        difficultyInput.setSelectedIndex(3);
+
+        assertThat(difficultyInput.getSelectedItem()).hasToString("Custom");
+        assertThat(rowInputField.isEditable()).isTrue();
+        assertThat(columnInputField.isEditable()).isTrue();
+        assertThat(minesInputField.isEditable()).isTrue();
+        assertThat(rowInputField.getText()).isEqualTo("16");
+        assertThat(columnInputField.getText()).isEqualTo("30");
+        assertThat(minesInputField.getText()).isEqualTo("99");
     }
 
     @Test
     void testWrongStartParameters() {
-        final JTextField rowInputField = (JTextField) components[1];
-        final JTextField columnInputField = (JTextField) components[3];
-        final JTextField minesInputField = (JTextField) components[5];
-        final JButton startGame = (JButton) components[6];
-        rowInputField.setText("10");
+        difficultyInput.setSelectedIndex(3);
+        columnInputField.setText("");
+        startGame.doClick();
+        assertThat(feedback.getText()).isEqualTo("Enter whole numbers for rows, columns, and mines.");
+
         columnInputField.setText("-20");
-        minesInputField.setText("-3");
-        assertThatThrownBy(startGame::doClick).isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("Number of columns must be more than 0.");
+        startGame.doClick();
+        assertThat(feedback.getText()).isEqualTo("Number of columns must be more than 0.");
+        assertThat(welcomeFrame.isShowing()).isTrue();
     }
 
     @Test
     void testCorrectStartParameters() {
-        final JTextField rowInputField = (JTextField) components[1];
-        final JTextField columnInputField = (JTextField) components[3];
-        final JTextField minesInputField = (JTextField) components[5];
-        final JButton startGame = (JButton) components[6];
-        rowInputField.setText("10");
-        columnInputField.setText("10");
-        minesInputField.setText("20");
-
-        assertThat(welcomeFrame).isNotNull();
-        assertThat(welcomeFrame.isDisplayable()).isTrue();
+        difficultyInput.setSelectedIndex(3);
+        rowInputField.setText("7");
+        columnInputField.setText("9");
+        minesInputField.setText("12");
         startGame.doClick();
+
         assertThat(welcomeFrame.isDisplayable()).isFalse();
+        final GameFrame frame = Arrays.stream(Window.getWindows()).filter(GameFrame.class::isInstance)
+                .map(GameFrame.class::cast).filter(Window::isShowing).findFirst().orElseThrow();
+        final GridLayout layout = (GridLayout) frame.getContentPane().getLayout();
+        assertThat(layout.getRows()).isEqualTo(7);
+        assertThat(layout.getColumns()).isEqualTo(9);
     }
 }
