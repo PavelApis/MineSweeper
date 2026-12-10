@@ -38,13 +38,13 @@ jobs:
         env:
             GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
             SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-        run: xvfb-run mvn verify
+        run: xvfb-run mvn verify sonar:sonar
       - name: Build with Maven Windows & MacOS
         if: matrix.os == 'windows-latest' || matrix.os == 'macos-latest'
         env:
             GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
             SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-        run: mvn verify
+        run: mvn verify sonar:sonar
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v3
         with:
