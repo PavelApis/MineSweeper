@@ -74,11 +74,11 @@ public final class GameFrame extends JFrame {
     private void renderCell(final Cell cell) {
         final JButton button = buttons[cell.getRow()][cell.getColumn()];
         if (cell.isMined()) {
-            button.setIcon(IconMaker.makeIcon("mine"));
+            button.setIcon(IconManager.get("mine"));
         } else if (cell.getValue() == 0) {
             button.setBackground(Color.LIGHT_GRAY);
         } else {
-            button.setIcon(IconMaker.makeIcon(Integer.toString(cell.getValue())));
+            button.setIcon(IconManager.get(Integer.toString(cell.getValue())));
         }
     }
 }

@@ -16,13 +16,13 @@ class IconMakerTest {
     @ParameterizedTest
     @ValueSource(strings = {"1", "2", "3", "4", "5", "6", "7", "8", "mine"})
     void testMakeIcon(final String name) {
-        assertThat(IconMaker.makeIcon(name)).isNotNull();
+        assertThat(IconManager.get(name)).isNotNull();
     }
 
     @Test
     void testNonExistentFile() {
         final String nonExistentName = "notExist";
-        assertThatThrownBy(() -> IconMaker.makeIcon(nonExistentName)).isInstanceOf(IllegalStateException.class)
+        assertThatThrownBy(() -> IconManager.get(nonExistentName)).isInstanceOf(IllegalStateException.class)
                 .hasMessage("No such file named " + nonExistentName + ".jpg in the resources directory.");
     }
 }
