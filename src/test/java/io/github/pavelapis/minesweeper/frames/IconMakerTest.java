@@ -1,4 +1,4 @@
-package io.github.pavelapis.minesweeper.gameclasses;
+package io.github.pavelapis.minesweeper.frames;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;

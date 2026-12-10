@@ -1,14 +1,12 @@
-package io.github.pavelapis.minesweeper.gameclasses;
+package io.github.pavelapis.minesweeper.frames;
 
 import lombok.SneakyThrows;
 import lombok.experimental.UtilityClass;
-import lombok.extern.slf4j.Slf4j;
 
 import java.io.InputStream;
 import javax.imageio.ImageIO;
 import javax.swing.*;
 
-@Slf4j
 @UtilityClass
 public class IconMaker {
 

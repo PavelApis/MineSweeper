@@ -1,111 +1,92 @@
 package io.github.pavelapis.minesweeper.gameclasses;
 
-import io.github.pavelapis.minesweeper.frames.LoseFrame;
-import io.github.pavelapis.minesweeper.frames.WinFrame;
 import lombok.Getter;
 
-import java.awt.Color;
-import java.awt.Dimension;
-import java.awt.GridLayout;
-import java.io.Serial;
-import javax.swing.*;
+import java.util.ArrayList;
+import java.util.List;
 
-public class Minesweeper extends JFrame {
+/** A Minesweeper game and its current board state. */
+public final class Minesweeper {
 
-    @Serial
-    private static final long serialVersionUID = 2L;
     @Getter
-    private boolean gameInProgress;
+    private boolean gameInProgress = true;
     @Getter
     private boolean gameWon;
-    @Getter
-    private final int columns;
-    @Getter
-    private final int rows;
-    private transient Field field;
-    @Getter
-    private final int numberOfMines;
+    @SuppressWarnings("PMD.BeanMembersShouldSerialize")
+    private final Field field;
     @Getter
     private int leftCellsToOpen;
 
     public Minesweeper(final int columns, final int rows, final int numberOfMines) {
-        this.columns = columns;
-        this.rows = rows;
-        this.numberOfMines = numberOfMines;
+        this.field = new Field(rows, columns, numberOfMines);
         this.leftCellsToOpen = columns * rows - numberOfMines;
-        this.gameInProgress = true;
-        this.gameWon = false;
-        setLayout(new GridLayout(rows, columns));
-        addField(new Field(rows, columns, numberOfMines));
-
-        setPreferredSize(new Dimension(Cell.getCELL_SIZE() * columns, Cell.getCELL_SIZE() * rows));
-        setResizable(false);
-        super.pack();
-        setBackground(Color.LIGHT_GRAY);
-        setLocationRelativeTo(null);
-        setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
-        setTitle("Minesweeper");
-        setVisible(true);
     }
 
-    private void addField(final Field field) {
-        this.field = field;
-        for (int i = 0; i < rows; i++) {
-            for (int j = 0; j < columns; j++) {
-                final Cell cell = field.getCell(i, j);
-                add(cell);
-                cell.addActionListener(actionEvent -> this.clickCell(cell));
-            }
-        }
+    public int getColumns() {
+        return field.getColumns();
     }
 
-    private void gameLost() {
-        gameInProgress = false;
-        setEnabled(false);
-        new LoseFrame(this);
+    public int getRows() {
+        return field.getRows();
     }
 
-    private void checkWin() {
-        if (gameInProgress && leftCellsToOpen == 0) {
-            gameInProgress = false;
-            gameWon = true;
-            setEnabled(false);
-            new WinFrame(this);
-        }
+    public int getNumberOfMines() {
+        return field.getNumberOfMines();
     }
 
     public Cell getCell(final int row, final int column) {
         return field.getCell(row, column);
     }
 
-    protected void clickCell(final Cell cell) {
-        if (cell.isOpened()) {
-            return;
+    /** Opens a cell and returns the cells opened by this move. */
+    public List<Cell> reveal(final int row, final int column) {
+        List<Cell> openedCells = List.of();
+        if (gameInProgress) {
+            final Cell cell = field.getCell(row, column);
+            if (!cell.isOpened()) {
+                openedCells = open(cell);
+            }
         }
-        cell.setOpened(true);
-        if (cell.getValue() == -1) {
-            gameLost();
-            cell.setIcon(IconMaker.makeIcon("mine"));
-        } else if (cell.getValue() == 0) {
-            leftCellsToOpen--;
-            cell.setBackground(Color.lightGray);
-            spreadClick(cell);
-        } else if (cell.getValue() >= 1 || cell.getValue() < 10) {
-            leftCellsToOpen--;
-            cell.setIcon(IconMaker.makeIcon(Integer.toString(cell.getValue())));
-        } else {
-            throw new IllegalStateException("Value of cell must be from -1 to 9");
-        }
-        checkWin();
+        return openedCells;
     }
 
-    private void spreadClick(final Cell cell) {
-        final int coordinateY = cell.getRow();
-        final int coordinateX = cell.getColumn();
-        for (int i = coordinateY - 1; i <= coordinateY + 1; i++) {
-            for (int j = coordinateX - 1; j <= coordinateX + 1; j++) {
-                if (!(i == coordinateX && j == coordinateY) && field.checkBounds(i, j)) {
-                    clickCell(field.getCell(i, j));
+    private List<Cell> open(final Cell cell) {
+        final List<Cell> openedCells = new ArrayList<>();
+        cell.setOpened(true);
+        openedCells.add(cell);
+        if (cell.isMined()) {
+            gameInProgress = false;
+        } else {
+            spread(openedCells);
+            leftCellsToOpen -= openedCells.size();
+            if (leftCellsToOpen == 0) {
+                gameInProgress = false;
+                gameWon = true;
+            }
+        }
+        return List.copyOf(openedCells);
+    }
+
+    private void spread(final List<Cell> openedCells) {
+        int index = 0;
+        while (index < openedCells.size()) {
+            final Cell openedCell = openedCells.get(index);
+            if (openedCell.getValue() == 0) {
+                openNeighbours(openedCell, openedCells);
+            }
+            index++;
+        }
+    }
+
+    private void openNeighbours(final Cell cell, final List<Cell> openedCells) {
+        for (int row = cell.getRow() - 1; row <= cell.getRow() + 1; row++) {
+            for (int column = cell.getColumn() - 1; column <= cell.getColumn() + 1; column++) {
+                if (field.checkBounds(row, column)) {
+                    final Cell neighbour = field.getCell(row, column);
+                    if (!neighbour.isOpened()) {
+                        neighbour.setOpened(true);
+                        openedCells.add(neighbour);
+                    }
                 }
             }
         }
