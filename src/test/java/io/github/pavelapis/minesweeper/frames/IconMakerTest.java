@@ -2,7 +2,11 @@ package io.github.pavelapis.minesweeper.frames;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.CsvSource;
+
+import java.awt.Graphics2D;
+import java.awt.image.BufferedImage;
+import javax.swing.Icon;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -10,19 +14,36 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class IconMakerTest {
 
-    /*
-        Files in resources directory "src/main/java/sprites" should exist.
-     */
     @ParameterizedTest
-    @ValueSource(strings = {"1", "2", "3", "4", "5", "6", "7", "8", "mine"})
-    void testMakeIcon(final String name) {
-        assertThat(IconManager.get(name)).isNotNull();
+    @CsvSource({"1, 009be8", "2, 087609", "3, f56f07", "4, f56f07", "5, a900ed",
+        "6, 84006e", "7, f68182", "8, 51037e", "mine, 080808"})
+    void paintsSpritesAtStandardAndHighDpi(final String name, final String color) {
+        final Icon icon = IconManager.get(name);
+        assertThat(icon.getIconWidth()).isEqualTo(45);
+        assertThat(icon.getIconHeight()).isEqualTo(45);
+        final int foreground = (int) Long.parseLong("ff" + color, 16);
+        assertThat(paintAtScale(icon, 1)).as(name + " sprite at 1x").contains(foreground).contains(0xffd0d0d0);
+        assertThat(paintAtScale(icon, 2)).as(name + " sprite at 2x").contains(foreground).contains(0xffd0d0d0);
+    }
+
+    private int[] paintAtScale(final Icon icon, final int scale) {
+        final int width = icon.getIconWidth() * scale;
+        final int height = icon.getIconHeight() * scale;
+        final BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+        final Graphics2D graphics = image.createGraphics();
+        try {
+            graphics.scale(scale, scale);
+            icon.paintIcon(null, graphics, 0, 0);
+        } finally {
+            graphics.dispose();
+        }
+        return image.getRGB(0, 0, width, height, null, 0, width);
     }
 
     @Test
     void testNonExistentFile() {
         final String nonExistentName = "notExist";
         assertThatThrownBy(() -> IconManager.get(nonExistentName)).isInstanceOf(IllegalStateException.class)
-                .hasMessage("No such file named " + nonExistentName + ".jpg in the resources directory.");
+                .hasMessage("No such file named " + nonExistentName + ".svg in the resources directory.");
     }
 }
