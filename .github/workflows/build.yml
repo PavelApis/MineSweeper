@@ -59,10 +59,40 @@ jobs:
       - name: Report SonarCloud failure
         if: steps.sonar.outcome == 'failure'
         run: echo "::warning::SonarCloud analysis failed. See the analysis step log for details."
-      - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@v3
+      - name: Save JaCoCo report
+        if: matrix.os == 'ubuntu-latest'
+        uses: actions/upload-artifact@v4
         with:
+          name: jacoco-report
+          path: target/site/jacoco/jacoco.xml
+          if-no-files-found: error
+          overwrite: true
+
+  codecov:
+    name: Publish coverage to Codecov
+    needs: build
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Download JaCoCo report
+        uses: actions/download-artifact@v4
+        with:
+          name: jacoco-report
+          path: target/site/jacoco
+      - name: Upload coverage to Codecov
+        uses: codecov/codecov-action@v7.0.0
+        with:
+          use_oidc: true
+          files: target/site/jacoco/jacoco.xml
+          disable_search: true
           fail_ci_if_error: true
-          verbose: false
 
 
