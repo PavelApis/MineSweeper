@@ -52,7 +52,9 @@ public class IconManager {
             final Graphics2D sprite = (Graphics2D) graphics.create();
             try {
                 sprite.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                document.render(component, sprite, new ViewBox(left, top, getIconWidth(), getIconHeight()));
+                final ViewBox viewport = new ViewBox((float) left, (float) top,
+                        (float) getIconWidth(), (float) getIconHeight());
+                document.render(component, sprite, viewport);
             } finally {
                 sprite.dispose();
             }
