@@ -14,7 +14,7 @@ import javax.swing.*;
  * value: [0-9] - number of mined neighbors; -1 - mine.
  */
 
-public class Cell extends JButton {
+public final class Cell extends JButton {
 
     @Serial
     private static final long serialVersionUID = 1L;
