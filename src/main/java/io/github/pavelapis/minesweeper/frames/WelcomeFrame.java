@@ -41,11 +41,12 @@ public class WelcomeFrame extends JFrame {
             setVisible(false);
             dispose();
             final ToIntFunction<JTextField> getText = x -> Integer.parseInt(x.getText());
-            new Minesweeper(
+            final Minesweeper game = new Minesweeper(
                     getText.applyAsInt(columnInputField),
                     getText.applyAsInt(rowInputField),
                     getText.applyAsInt(minesInputField)
             );
+            new GameFrame(game);
         });
 
         introPanel.add(startGame, BorderLayout.CENTER);

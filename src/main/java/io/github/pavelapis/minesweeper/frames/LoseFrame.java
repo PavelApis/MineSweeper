@@ -1,7 +1,5 @@
 package io.github.pavelapis.minesweeper.frames;
 
-import io.github.pavelapis.minesweeper.gameclasses.Minesweeper;
-
 import java.awt.Component;
 import java.awt.Dimension;
 import java.io.Serial;
@@ -13,7 +11,7 @@ public class LoseFrame extends JFrame {
     @Serial
     private static final long serialVersionUID = 5L;
 
-    public LoseFrame(final Minesweeper minesweeper) {
+    public LoseFrame(final GameFrame gameFrame) {
         setResizable(false);
         final JPanel losePanel = new JPanel();
         add(losePanel);
@@ -30,7 +28,7 @@ public class LoseFrame extends JFrame {
         final JButton answerYes = new JButton("Yes");
         answerYes.addActionListener(actionEvent -> {
             setVisible(false);
-            minesweeper.dispose();
+            gameFrame.dispose();
             dispose();
             new WelcomeFrame();
         });
@@ -39,7 +37,7 @@ public class LoseFrame extends JFrame {
         final JButton answerNo = new JButton("No");
         answerNo.addActionListener(actionEvent -> {
             setVisible(false);
-            minesweeper.dispose();
+            gameFrame.dispose();
             dispose();
         });
         losePanel.add(answerNo);

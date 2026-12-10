@@ -1,35 +1,25 @@
 package io.github.pavelapis.minesweeper.gameclasses;
 
+import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.Setter;
 
-import java.awt.Color;
-import java.awt.Dimension;
-import java.io.Serial;
-import javax.swing.*;
-
-
 /**
- * row, column - coords of cell in field.
- * value: [0-9] - number of mined neighbors; -1 - mine.
+ * A board cell with its position, mine count, and open state.
  */
+public final class Cell {
 
-public final class Cell extends JButton {
-
-    @Serial
-    private static final long serialVersionUID = 1L;
-    @Getter
-    @Setter
-    private boolean opened;
-    @Getter
-    private static final int CELL_SIZE = 45;
     public static final int MINE_VALUE = -1;
+
+    @Getter
+    @Setter(AccessLevel.PACKAGE)
+    private boolean opened;
     @Getter
     private final int row;
     @Getter
     private final int column;
     @Getter
-    @Setter
+    @Setter(AccessLevel.PACKAGE)
     private int value;
 
     public Cell(final int row, final int column, final int value) {
@@ -38,17 +28,10 @@ public final class Cell extends JButton {
         this.row = row;
         this.column = column;
         this.value = value;
-        setSize(new Dimension(CELL_SIZE, CELL_SIZE));
-        setBackground(Color.decode("#E4E4E4"));
     }
 
     public Cell(final int row, final int column) {
-        checkPosition(row, column);
-        this.row = row;
-        this.column = column;
-        this.value = 0;
-        setSize(new Dimension(CELL_SIZE, CELL_SIZE));
-        setBackground(Color.decode("#E4E4E4"));
+        this(row, column, 0);
     }
 
     public boolean isNotMined() {
@@ -59,7 +42,7 @@ public final class Cell extends JButton {
         return this.value == MINE_VALUE;
     }
 
-    public void setMined() {
+    void setMined() {
         this.value = MINE_VALUE;
     }
 

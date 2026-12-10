@@ -1,4 +1,4 @@
-package io.github.pavelapis.minesweeper.gameclasses;
+package io.github.pavelapis.minesweeper.frames;
 
 import lombok.SneakyThrows;
 import lombok.experimental.UtilityClass;
