@@ -16,6 +16,8 @@ public final class Minesweeper {
     private final Field field;
     @Getter
     private int leftCellsToOpen;
+    @SuppressWarnings("PMD.BeanMembersShouldSerialize")
+    private int flaggedCells;
 
     public Minesweeper(final int columns, final int rows, final int numberOfMines) {
         this.field = new Field(rows, columns, numberOfMines);
@@ -34,6 +36,11 @@ public final class Minesweeper {
         return field.getNumberOfMines();
     }
 
+    /** Returns the configured mine total minus the number of flags on the board. */
+    public int getRemainingMines() {
+        return getNumberOfMines() - flaggedCells;
+    }
+
     public Cell getCell(final int row, final int column) {
         return field.getCell(row, column);
     }
@@ -44,7 +51,10 @@ public final class Minesweeper {
         if (gameInProgress) {
             final Cell cell = field.getCell(row, column);
             if (!cell.isOpened()) {
+                final int flagBefore = cell.getMark() == CellMark.FLAGGED ? 1 : 0;
                 cell.cycleMark();
+                final int flagAfter = cell.getMark() == CellMark.FLAGGED ? 1 : 0;
+                flaggedCells += flagAfter - flagBefore;
                 changed = true;
             }
         }

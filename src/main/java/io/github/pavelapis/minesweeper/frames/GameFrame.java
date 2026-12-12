@@ -15,14 +15,18 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.io.Serial;
 import java.util.List;
+import javax.swing.BorderFactory;
+import javax.swing.Box;
 import javax.swing.Icon;
 import javax.swing.JButton;
 import javax.swing.JFrame;
+import javax.swing.JLabel;
 import javax.swing.JMenu;
 import javax.swing.JMenuBar;
 import javax.swing.JMenuItem;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
+import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.WindowConstants;
 
@@ -32,9 +36,12 @@ public final class GameFrame extends JFrame {
     @Serial
     private static final long serialVersionUID = 2L;
     private static final Color CLOSED_CELL_COLOR = Color.decode("#E4E4E4");
+    private static final String COUNTER_PREFIX = "Mines left: ";
 
     private transient Minesweeper game;
     private final JPanel board;
+    @SuppressWarnings("PMD.BeanMembersShouldSerialize")
+    private final JLabel mineCounter = new JLabel("", SwingConstants.TRAILING);
     @SuppressWarnings("PMD.BeanMembersShouldSerialize")
     private final JButton[][] buttons;
 
@@ -66,7 +73,7 @@ public final class GameFrame extends JFrame {
         setBackground(Color.LIGHT_GRAY);
         setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
         setTitle("Minesweeper");
-        installGameMenu();
+        installMenuBar();
         pack();
     }
 
@@ -92,7 +99,7 @@ public final class GameFrame extends JFrame {
         setVisible(true);
     }
 
-    private void installGameMenu() {
+    private void installMenuBar() {
         final JMenuBar menuBar = new JMenuBar();
         final JMenu gameMenu = new JMenu("Game");
         final JMenuItem newGame = new JMenuItem("New Game");
@@ -105,7 +112,22 @@ public final class GameFrame extends JFrame {
         gameMenu.add(newGame);
         gameMenu.add(selectMode);
         menuBar.add(gameMenu);
+        menuBar.add(Box.createHorizontalGlue());
+        menuBar.add(mineCounter);
+
+        // Reserve room for a minus sign and as many digits as the total number of cells.
+        final int digits = Integer.toString(game.getRows() * game.getColumns()).length();
+        mineCounter.setBorder(BorderFactory.createEmptyBorder(0, 8, 0, 8));
+        mineCounter.setText(COUNTER_PREFIX + "-" + "0".repeat(digits));
+        final Dimension labelSize = mineCounter.getPreferredSize();
+        mineCounter.setPreferredSize(labelSize);
+        mineCounter.setMaximumSize(labelSize);
+        refreshRemainingMines();
         setJMenuBar(menuBar);
+    }
+
+    private void refreshRemainingMines() {
+        mineCounter.setText(COUNTER_PREFIX + game.getRemainingMines());
     }
 
     void replayAfterResult(final Window result) {
@@ -116,6 +138,7 @@ public final class GameFrame extends JFrame {
 
     private void restartGame() {
         game = new Minesweeper(game.getColumns(), game.getRows(), game.getNumberOfMines());
+        refreshRemainingMines();
         for (int row = 0; row < game.getRows(); row++) {
             for (int column = 0; column < game.getColumns(); column++) {
                 renderCell(game.getCell(row, column));
@@ -132,6 +155,7 @@ public final class GameFrame extends JFrame {
             public void mouseClicked(final MouseEvent event) {
                 if (SwingUtilities.isRightMouseButton(event) && game.cycleMark(row, column)) {
                     renderCell(game.getCell(row, column));
+                    refreshRemainingMines();
                 }
             }
         });

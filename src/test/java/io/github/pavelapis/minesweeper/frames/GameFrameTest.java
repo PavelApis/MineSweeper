@@ -15,6 +15,7 @@ import java.lang.reflect.InvocationTargetException;
 import java.util.Arrays;
 import javax.swing.JButton;
 import javax.swing.JFrame;
+import javax.swing.JLabel;
 import javax.swing.JMenu;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
@@ -22,7 +23,7 @@ import javax.swing.SwingUtilities;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@SuppressWarnings("PMD.JUnitTestsShouldIncludeAssert")
+@SuppressWarnings({"PMD.JUnitTestsShouldIncludeAssert", "PMD.TooManyMethods"})
 class GameFrameTest {
 
     private static final String FLAG = "flag";
@@ -47,20 +48,34 @@ class GameFrameTest {
             assertThat(button.getWidth()).isEqualTo(45);
             assertThat(button.getHeight()).isEqualTo(45);
             assertThat(button.getIcon()).isNull();
+            assertRemainingMines(frame, 0);
             rightClick(button);
             assertThat(button.getIcon()).isSameAs(IconManager.get(FLAG));
+            assertRemainingMines(frame, -1);
             button.doClick();
             assertThat(button.getIcon()).isSameAs(IconManager.get(FLAG));
+            assertRemainingMines(frame, -1);
             rightClick(button);
             assertThat(button.getIcon()).isSameAs(IconManager.get("question"));
+            assertRemainingMines(frame, 0);
             rightClick(button);
             assertThat(button.getIcon()).isNull();
+            assertRemainingMines(frame, 0);
             rightClick(button);
             rightClick(button);
             button.doClick();
             assertThat(button.getIcon()).isNull();
             assertThat(frame.isEnabled()).isFalse();
+            assertRemainingMines(frame, 0);
         });
+    }
+
+    private void assertRemainingMines(final GameFrame frame, final int value) {
+        final JLabel label = Arrays.stream(frame.getJMenuBar().getComponents()).filter(JLabel.class::isInstance)
+                .map(JLabel.class::cast).findFirst().orElseThrow();
+        assertThat(label.isShowing()).isTrue();
+        assertThat(label.getText()).isEqualTo("Mines left: " + value);
+        assertThat(label.getWidth()).isGreaterThanOrEqualTo(label.getUI().getPreferredSize(label).width);
     }
 
     private void rightClick(final JButton button) {
@@ -81,12 +96,19 @@ class GameFrameTest {
             final GameFrame frame = new GameFrame(game);
             final int safeColumn = game.getCell(0, 0).isMined() ? 1 : 0;
             final JButton button = (JButton) frame.getBoard().getComponent(safeColumn);
+            final JButton mine = (JButton) frame.getBoard().getComponent(1 - safeColumn);
+            rightClick(mine);
             button.doClick();
 
             assertThat(button.getIcon()).isNotNull();
             assertThat(frame.isEnabled()).isFalse();
+            rightClick(mine);
+            assertThat(mine.getIcon()).isSameAs(IconManager.get(FLAG));
+            assertRemainingMines(frame, 0);
             acceptReplay(frame, WinFrame.class);
             assertThat(button.getIcon()).isNull();
+            assertThat(mine.getIcon()).isNull();
+            assertRemainingMines(frame, 1);
             assertThat(frame).extracting("game").isNotSameAs(game)
                     .extracting("rows", "columns", "numberOfMines").containsExactly(1, 2, 1);
         });
@@ -95,14 +117,21 @@ class GameFrameTest {
     @Test
     void rendersLossAndReplaysTheSameMode() throws InterruptedException, InvocationTargetException {
         SwingUtilities.invokeAndWait(() -> {
-            final GameFrame frame = new GameFrame(new Minesweeper(1, 1, 1));
+            final GameFrame frame = new GameFrame(new Minesweeper(2, 1, 2));
             final JButton button = (JButton) frame.getBoard().getComponent(0);
+            final JButton flagged = (JButton) frame.getBoard().getComponent(1);
+            rightClick(flagged);
             button.doClick();
 
             assertThat(button.getIcon()).isNotNull();
             assertThat(frame.isEnabled()).isFalse();
+            rightClick(flagged);
+            assertThat(flagged.getIcon()).isSameAs(IconManager.get(FLAG));
+            assertRemainingMines(frame, 1);
             acceptReplay(frame, LoseFrame.class);
             assertThat(button.getIcon()).isNull();
+            assertThat(flagged.getIcon()).isNull();
+            assertRemainingMines(frame, 2);
             button.doClick(0);
             assertThat(button.getIcon()).isSameAs(IconManager.get("mine"));
             assertThat(frame.isEnabled()).isFalse();
@@ -127,12 +156,18 @@ class GameFrameTest {
         SwingUtilities.invokeAndWait(() -> {
             final GraphicsConfiguration display = GraphicsEnvironment.getLocalGraphicsEnvironment()
                     .getDefaultScreenDevice().getDefaultConfiguration();
-            final GameFrame frame = new GameFrame(new Minesweeper(2, 1, 1), display);
+            final GameFrame frame = new GameFrame(new Minesweeper(1, 1, 0), display);
             frame.setVisible(true);
 
             final JButton tile = (JButton) frame.getBoard().getComponent(0);
+            final Dimension initialSize = frame.getSize();
             assertThat(tile.getSize()).isEqualTo(new Dimension(45, 45));
-            tile.doClick(0);
+            assertRemainingMines(frame, 0);
+            rightClick(tile);
+            frame.validate();
+            assertThat(frame.getSize()).isEqualTo(initialSize);
+            assertThat(tile.getSize()).isEqualTo(new Dimension(45, 45));
+            assertRemainingMines(frame, -1);
             assertThat(tile.getIcon()).isNotNull();
             assertThat(tile.getIcon().getIconWidth()).isEqualTo(45);
             assertThat(tile.getIcon().getIconHeight()).isEqualTo(45);
@@ -155,6 +190,7 @@ class GameFrameTest {
             assertThat(flagged.getIcon()).isSameAs(IconManager.get(FLAG));
             assertThat(questioned.getIcon()).isSameAs(IconManager.get("question"));
             assertThat(revealed.getBackground()).isNotEqualTo(coveredColor);
+            assertRemainingMines(frame, -1);
 
             final JMenu menu = frame.getJMenuBar().getMenu(0);
             assertThat(frame.getJMenuBar().isShowing()).isTrue();
@@ -169,12 +205,14 @@ class GameFrameTest {
             assertThat(flagged.getIcon()).isNull();
             assertThat(questioned.getIcon()).isNull();
             assertThat(revealed.getBackground()).isEqualTo(coveredColor);
+            assertRemainingMines(frame, 0);
             assertThat(frame).extracting("game").isNotSameAs(original)
                     .extracting("rows", "columns", "numberOfMines", "leftCellsToOpen")
                     .containsExactly(2, 4, 0, 8);
 
             rightClick(flagged);
             assertThat(flagged.getIcon()).isSameAs(IconManager.get(FLAG));
+            assertRemainingMines(frame, -1);
             menu.getItem(0).doClick(0);
             revealed.doClick(0);
             assertThat(frame.isEnabled()).isFalse();
@@ -193,6 +231,7 @@ class GameFrameTest {
             usableArea.setLocation(screenArea.x + (screenArea.width - usableArea.width) / 2,
                     screenArea.y + (screenArea.height - usableArea.height) / 2);
             frame.showPreset(usableArea);
+            assertRemainingMines(frame, 99);
 
             assertThat(usableArea.contains(frame.getBounds()))
                     .as("preset window %s fits in %s", frame.getBounds(), usableArea).isTrue();
@@ -204,8 +243,11 @@ class GameFrameTest {
             assertThat(frame.getBoard().getVisibleRect().contains(lastTile.getBounds())).isTrue();
             assertThat(lastTile.getSize()).isEqualTo(new Dimension(45, 45));
             assertThat(frame.getJMenuBar().isShowing()).isTrue();
+            rightClick(lastTile);
+            assertRemainingMines(frame, 98);
             frame.getJMenuBar().getMenu(0).getItem(0).doClick(0);
             assertThat(frame).extracting("game.numberOfMines").isEqualTo(99);
+            assertRemainingMines(frame, 99);
         });
     }
 }
