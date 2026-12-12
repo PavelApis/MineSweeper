@@ -9,11 +9,15 @@ import java.awt.Dimension;
 import java.awt.GraphicsConfiguration;
 import java.awt.GridBagLayout;
 import java.awt.GridLayout;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.io.Serial;
 import java.util.List;
+import javax.swing.Icon;
 import javax.swing.JButton;
 import javax.swing.JFrame;
 import javax.swing.JPanel;
+import javax.swing.SwingUtilities;
 import javax.swing.WindowConstants;
 
 /** Displays the board and forwards button clicks to the game model. */
@@ -45,14 +49,13 @@ public final class GameFrame extends JFrame {
         final Container board;
         if (customDisplay == null) {
             board = getContentPane();
-            setPreferredSize(boardSize);
         } else {
             // Keep the tiles at their intended size if the window manager widens a narrow frame.
             board = new JPanel();
-            board.setPreferredSize(boardSize);
             setLayout(new GridBagLayout());
             add(board);
         }
+        board.setPreferredSize(boardSize);
         board.setLayout(new GridLayout(rows, columns));
         for (int row = 0; row < rows; row++) {
             for (int column = 0; column < columns; column++) {
@@ -69,9 +72,18 @@ public final class GameFrame extends JFrame {
 
     private void addCellButton(final Container board, final int row, final int column) {
         final JButton button = new JButton();
-        button.setBackground(CLOSED_CELL_COLOR);
         button.addActionListener(event -> reveal(row, column));
+        button.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(final MouseEvent event) {
+                if (SwingUtilities.isRightMouseButton(event) && game.cycleMark(row, column)) {
+                    renderCell(game.getCell(row, column));
+                }
+            }
+        });
         buttons[row][column] = button;
+        button.setBackground(CLOSED_CELL_COLOR);
+        renderCell(game.getCell(row, column));
         board.add(button);
     }
 
@@ -94,9 +106,19 @@ public final class GameFrame extends JFrame {
 
     private void renderCell(final Cell cell) {
         final JButton button = buttons[cell.getRow()][cell.getColumn()];
+        if (!cell.isOpened()) {
+            final Icon icon = switch (cell.getMark()) {
+                case UNMARKED -> null;
+                case FLAGGED -> IconManager.get("flag");
+                case QUESTIONED -> IconManager.get("question");
+            };
+            button.setIcon(icon);
+            return;
+        }
         if (cell.isMined()) {
             button.setIcon(IconManager.get("mine"));
         } else if (cell.getValue() == 0) {
+            button.setIcon(null);
             button.setBackground(Color.LIGHT_GRAY);
         } else {
             button.setIcon(IconManager.get(Integer.toString(cell.getValue())));

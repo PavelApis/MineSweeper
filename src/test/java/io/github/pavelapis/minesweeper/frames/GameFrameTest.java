@@ -9,6 +9,7 @@ import java.awt.Dimension;
 import java.awt.GraphicsConfiguration;
 import java.awt.GraphicsEnvironment;
 import java.awt.Window;
+import java.awt.event.MouseEvent;
 import java.lang.reflect.InvocationTargetException;
 import javax.swing.JButton;
 import javax.swing.SwingUtilities;
@@ -27,6 +28,41 @@ class GameFrameTest {
                 }
             }
         });
+    }
+
+    @Test
+    void rightClickCyclesVisibleMarkAndRevealClearsQuestion() throws InterruptedException, InvocationTargetException {
+        SwingUtilities.invokeAndWait(() -> {
+            final GameFrame frame = new GameFrame(new Minesweeper(4, 1, 0));
+            final JButton button = (JButton) frame.getContentPane().getComponent(0);
+            assertThat(button.getWidth()).isEqualTo(45);
+            assertThat(button.getHeight()).isEqualTo(45);
+            assertThat(button.getIcon()).isNull();
+            rightClick(button);
+            assertThat(button.getIcon()).isSameAs(IconManager.get("flag"));
+            button.doClick();
+            assertThat(button.getIcon()).isSameAs(IconManager.get("flag"));
+            rightClick(button);
+            assertThat(button.getIcon()).isSameAs(IconManager.get("question"));
+            rightClick(button);
+            assertThat(button.getIcon()).isNull();
+            rightClick(button);
+            rightClick(button);
+            button.doClick();
+            assertThat(button.getIcon()).isNull();
+            assertThat(frame.isEnabled()).isFalse();
+        });
+    }
+
+    private void rightClick(final JButton button) {
+        dispatchRightMouseEvent(button, MouseEvent.MOUSE_PRESSED);
+        dispatchRightMouseEvent(button, MouseEvent.MOUSE_RELEASED);
+        dispatchRightMouseEvent(button, MouseEvent.MOUSE_CLICKED);
+    }
+
+    private void dispatchRightMouseEvent(final JButton button, final int eventId) {
+        button.dispatchEvent(new MouseEvent(button, eventId, System.currentTimeMillis(), 0,
+                1, 1, 1, false, MouseEvent.BUTTON3));
     }
 
     @Test

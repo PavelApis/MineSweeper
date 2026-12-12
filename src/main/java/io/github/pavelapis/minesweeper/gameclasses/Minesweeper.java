@@ -38,21 +38,33 @@ public final class Minesweeper {
         return field.getCell(row, column);
     }
 
+    /** Advances a covered cell's mark while the game is active. */
+    public boolean cycleMark(final int row, final int column) {
+        boolean changed = false;
+        if (gameInProgress) {
+            final Cell cell = field.getCell(row, column);
+            if (!cell.isOpened()) {
+                cell.cycleMark();
+                changed = true;
+            }
+        }
+        return changed;
+    }
+
     /** Opens a cell and returns the cells opened by this move. */
     public List<Cell> reveal(final int row, final int column) {
         List<Cell> openedCells = List.of();
         if (gameInProgress) {
             final Cell cell = field.getCell(row, column);
-            if (!cell.isOpened()) {
-                openedCells = open(cell);
+            if (cell.tryOpen()) {
+                openedCells = resolveReveal(cell);
             }
         }
         return openedCells;
     }
 
-    private List<Cell> open(final Cell cell) {
+    private List<Cell> resolveReveal(final Cell cell) {
         final List<Cell> openedCells = new ArrayList<>();
-        cell.setOpened(true);
         openedCells.add(cell);
         if (cell.isMined()) {
             gameInProgress = false;
@@ -83,8 +95,7 @@ public final class Minesweeper {
             for (int column = cell.getColumn() - 1; column <= cell.getColumn() + 1; column++) {
                 if (field.checkBounds(row, column)) {
                     final Cell neighbour = field.getCell(row, column);
-                    if (!neighbour.isOpened()) {
-                        neighbour.setOpened(true);
+                    if (neighbour.tryOpen()) {
                         openedCells.add(neighbour);
                     }
                 }

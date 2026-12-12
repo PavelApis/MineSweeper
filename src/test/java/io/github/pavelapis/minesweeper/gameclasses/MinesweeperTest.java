@@ -51,7 +51,12 @@ class MinesweeperTest {
         final Minesweeper minesweeper = new Minesweeper(2, 1, 1);
         final int mineColumn = minesweeper.getCell(0, 0).isMined() ? 0 : 1;
         final Cell safeCell = minesweeper.getCell(0, 1 - mineColumn);
+        minesweeper.cycleMark(0, safeCell.getColumn());
+        minesweeper.cycleMark(0, safeCell.getColumn());
         assertThat(minesweeper.reveal(0, safeCell.getColumn())).containsExactly(safeCell);
+        assertThat(safeCell.getMark()).isEqualTo(CellMark.UNMARKED);
+        assertThat(minesweeper.cycleMark(0, mineColumn)).isFalse();
+        assertThat(minesweeper.getCell(0, mineColumn).getMark()).isEqualTo(CellMark.UNMARKED);
         assertThat(minesweeper.isGameInProgress()).isFalse();
         assertThat(minesweeper.isGameWon()).isTrue();
         assertThat(minesweeper.reveal(0, mineColumn)).isEmpty();
@@ -63,7 +68,14 @@ class MinesweeperTest {
         final Minesweeper minesweeper = new Minesweeper(2, 1, 1);
         final int mineColumn = minesweeper.getCell(0, 0).isMined() ? 0 : 1;
         final Cell mine = minesweeper.getCell(0, mineColumn);
+        minesweeper.cycleMark(0, mineColumn);
+        assertThat(minesweeper.reveal(0, mineColumn)).isEmpty();
+        assertThat(minesweeper.isGameInProgress()).isTrue();
+        minesweeper.cycleMark(0, mineColumn);
         assertThat(minesweeper.reveal(0, mineColumn)).containsExactly(mine);
+        assertThat(mine.getMark()).isEqualTo(CellMark.UNMARKED);
+        assertThat(minesweeper.cycleMark(0, 1 - mineColumn)).isFalse();
+        assertThat(minesweeper.getCell(0, 1 - mineColumn).getMark()).isEqualTo(CellMark.UNMARKED);
         assertThat(mine.isOpened()).isTrue();
         assertThat(minesweeper.isGameInProgress()).isFalse();
         assertThat(minesweeper.isGameWon()).isFalse();
@@ -78,7 +90,41 @@ class MinesweeperTest {
         final Cell numberedCell = minesweeper.getCell(0, numberedColumn);
         assertThat(minesweeper.reveal(0, numberedColumn)).containsExactly(numberedCell);
         assertThat(minesweeper.reveal(0, numberedColumn)).isEmpty();
+        assertThat(minesweeper.cycleMark(0, numberedColumn)).isFalse();
+        assertThat(numberedCell.getMark()).isEqualTo(CellMark.UNMARKED);
         assertThat(minesweeper.isGameInProgress()).isTrue();
         assertThat(minesweeper.getLeftCellsToOpen()).isEqualTo(1);
+    }
+
+    @Test
+    void cyclesMarksWithoutOpeningCell() {
+        final Minesweeper game = new Minesweeper(1, 1, 0);
+        final Cell cell = game.getCell(0, 0);
+        assertThat(cell.getMark()).isEqualTo(CellMark.UNMARKED);
+        for (final CellMark expected : List.of(CellMark.FLAGGED, CellMark.QUESTIONED, CellMark.UNMARKED)) {
+            assertThat(game.cycleMark(0, 0)).isTrue();
+            assertThat(cell.getMark()).isEqualTo(expected);
+            assertThat(cell.isOpened()).isFalse();
+            assertThat(game.getLeftCellsToOpen()).isEqualTo(1);
+        }
+    }
+
+    @Test
+    void spreadSkipsFlagAndOpensQuestionedCell() {
+        final Minesweeper game = new Minesweeper(3, 1, 0);
+        final Cell flagged = game.getCell(0, 0);
+        final Cell questioned = game.getCell(0, 2);
+        game.cycleMark(0, 0);
+        game.cycleMark(0, 2);
+        game.cycleMark(0, 2);
+
+        final List<Cell> opened = game.reveal(0, 1);
+        assertThat(opened).hasSize(2).contains(questioned).contains(game.getCell(0, 1));
+        assertThat(questioned.isOpened()).isTrue();
+        assertThat(questioned.getMark()).isEqualTo(CellMark.UNMARKED);
+        assertThat(flagged.isOpened()).isFalse();
+        assertThat(flagged.getMark()).isEqualTo(CellMark.FLAGGED);
+        assertThat(game.getLeftCellsToOpen()).isEqualTo(1);
+        assertThat(game.isGameInProgress()).isTrue();
     }
 }
