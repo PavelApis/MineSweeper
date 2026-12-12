@@ -4,12 +4,16 @@ import io.github.pavelapis.minesweeper.gameclasses.Cell;
 import io.github.pavelapis.minesweeper.gameclasses.Minesweeper;
 
 import java.awt.Color;
+import java.awt.Container;
 import java.awt.Dimension;
+import java.awt.GraphicsConfiguration;
+import java.awt.GridBagLayout;
 import java.awt.GridLayout;
 import java.io.Serial;
 import java.util.List;
 import javax.swing.JButton;
 import javax.swing.JFrame;
+import javax.swing.JPanel;
 import javax.swing.WindowConstants;
 
 /** Displays the board and forwards button clicks to the game model. */
@@ -17,7 +21,6 @@ public final class GameFrame extends JFrame {
 
     @Serial
     private static final long serialVersionUID = 2L;
-    private static final int CELL_SIZE = 45;
     private static final Color CLOSED_CELL_COLOR = Color.decode("#E4E4E4");
 
     private final transient Minesweeper game;
@@ -25,33 +28,51 @@ public final class GameFrame extends JFrame {
     private final JButton[][] buttons;
 
     public GameFrame(final Minesweeper game) {
+        this(game, null);
+        setLocationRelativeTo(null);
+        setVisible(true);
+    }
+
+    GameFrame(final Minesweeper game, final GraphicsConfiguration customDisplay) {
+        super(customDisplay);
         this.game = game;
         final int rows = game.getRows();
         final int columns = game.getColumns();
         buttons = new JButton[rows][columns];
-        setLayout(new GridLayout(rows, columns));
+
+        final Dimension boardSize = new Dimension(CustomBoardLimits.CELL_SIZE * columns,
+                CustomBoardLimits.CELL_SIZE * rows);
+        final Container board;
+        if (customDisplay == null) {
+            board = getContentPane();
+            setPreferredSize(boardSize);
+        } else {
+            // Keep the tiles at their intended size if the window manager widens a narrow frame.
+            board = new JPanel();
+            board.setPreferredSize(boardSize);
+            setLayout(new GridBagLayout());
+            add(board);
+        }
+        board.setLayout(new GridLayout(rows, columns));
         for (int row = 0; row < rows; row++) {
             for (int column = 0; column < columns; column++) {
-                addCellButton(row, column);
+                addCellButton(board, row, column);
             }
         }
 
-        setPreferredSize(new Dimension(CELL_SIZE * columns, CELL_SIZE * rows));
         setResizable(false);
-        pack();
         setBackground(Color.LIGHT_GRAY);
-        setLocationRelativeTo(null);
         setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
         setTitle("Minesweeper");
-        setVisible(true);
+        pack();
     }
 
-    private void addCellButton(final int row, final int column) {
+    private void addCellButton(final Container board, final int row, final int column) {
         final JButton button = new JButton();
         button.setBackground(CLOSED_CELL_COLOR);
         button.addActionListener(event -> reveal(row, column));
         buttons[row][column] = button;
-        add(button);
+        board.add(button);
     }
 
     private void reveal(final int row, final int column) {

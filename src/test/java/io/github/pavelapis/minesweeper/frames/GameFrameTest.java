@@ -4,6 +4,10 @@ import io.github.pavelapis.minesweeper.gameclasses.Minesweeper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
+import java.awt.Container;
+import java.awt.Dimension;
+import java.awt.GraphicsConfiguration;
+import java.awt.GraphicsEnvironment;
 import java.awt.Window;
 import java.lang.reflect.InvocationTargetException;
 import javax.swing.JButton;
@@ -50,6 +54,24 @@ class GameFrameTest {
             assertThat(button.getIcon()).isNotNull();
             assertThat(frame.isEnabled()).isFalse();
             assertThat(Window.getWindows()).anyMatch(window -> window instanceof LoseFrame && window.isShowing());
+        });
+    }
+
+    @Test
+    void keepsCustomTilesAtSpriteSizeInNarrowWindows() throws InterruptedException, InvocationTargetException {
+        SwingUtilities.invokeAndWait(() -> {
+            final GraphicsConfiguration display = GraphicsEnvironment.getLocalGraphicsEnvironment()
+                    .getDefaultScreenDevice().getDefaultConfiguration();
+            final GameFrame frame = new GameFrame(new Minesweeper(2, 1, 1), display);
+            frame.setVisible(true);
+
+            final Container board = (Container) frame.getContentPane().getComponent(0);
+            final JButton tile = (JButton) board.getComponent(0);
+            assertThat(tile.getSize()).isEqualTo(new Dimension(45, 45));
+            tile.doClick(0);
+            assertThat(tile.getIcon()).isNotNull();
+            assertThat(tile.getIcon().getIconWidth()).isEqualTo(45);
+            assertThat(tile.getIcon().getIconHeight()).isEqualTo(45);
         });
     }
 }

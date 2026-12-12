@@ -64,7 +64,9 @@ public class WelcomeFrame extends JFrame {
         });
 
         final JButton startGame = new JButton("Start Game");
-        startGame.addActionListener(event -> startGame(rowInputField, columnInputField, minesInputField, feedback));
+        startGame.addActionListener(event -> startGame(difficultyInput.getItemAt(difficultyInput.getSelectedIndex()),
+                rowInputField.getText().trim(), columnInputField.getText().trim(), minesInputField.getText().trim(),
+                feedback));
         final JPanel actions = new JPanel(new BorderLayout(0, 6));
         final JPanel startPanel = new JPanel();
         startPanel.add(startGame);
@@ -99,18 +101,72 @@ public class WelcomeFrame extends JFrame {
         mines.setEditable(custom);
     }
 
-    private void startGame(final JTextField rows, final JTextField columns,
-                           final JTextField mines, final JLabel feedback) {
+    private void startGame(final Difficulty difficulty, final String rows, final String columns,
+                           final String mines, final JLabel feedback) {
         try {
-            final Minesweeper game = new Minesweeper(Integer.parseInt(columns.getText().trim()),
-                    Integer.parseInt(rows.getText().trim()), Integer.parseInt(mines.getText().trim()));
-            new GameFrame(game);
+            if (difficulty == Difficulty.CUSTOM) {
+                startCustomGame(parseCustomDimension(rows), parseCustomDimension(columns), Integer.parseInt(mines));
+            } else {
+                new GameFrame(new Minesweeper(Integer.parseInt(columns), Integer.parseInt(rows),
+                        Integer.parseInt(mines)));
+            }
             dispose();
         } catch (NumberFormatException exception) {
             showFeedback(feedback, "Enter whole numbers for rows, columns, and mines.");
         } catch (IllegalArgumentException exception) {
             showFeedback(feedback, exception.getMessage());
         }
+    }
+
+    private int parseCustomDimension(final String text) {
+        int dimension;
+        try {
+            dimension = Integer.parseInt(text);
+        } catch (NumberFormatException exception) {
+            final boolean negative = text.startsWith("-");
+            final int firstDigit = negative || text.startsWith("+") ? 1 : 0;
+            if (text.length() <= firstDigit || !text.substring(firstDigit).chars()
+                    .allMatch(character -> Character.digit(character, 10) >= 0)) {
+                throw exception;
+            }
+            dimension = negative ? Integer.MIN_VALUE : Integer.MAX_VALUE;
+        }
+        return dimension;
+    }
+
+    private void startCustomGame(final int rows, final int columns, final int mines) {
+        if (rows <= 0) {
+            throw new IllegalArgumentException("Number of rows must be more than 0.");
+        }
+        if (columns <= 0) {
+            throw new IllegalArgumentException("Number of columns must be more than 0.");
+        }
+
+        final GraphicsConfiguration configuration = getGraphicsConfiguration();
+        final Rectangle usableArea = CustomBoardLimits.usableArea(configuration);
+        final CustomBoardLimits limits = CustomBoardLimits.calculate(usableArea,
+                getWidth() - getContentPane().getWidth(), getHeight() - getContentPane().getHeight());
+        if (!limits.fits(rows, columns)) {
+            throw new IllegalArgumentException(limits.sizeMessage());
+        }
+
+        showCustomGame(new GameFrame(new Minesweeper(columns, rows, mines), configuration), usableArea);
+    }
+
+    private void showCustomGame(final GameFrame frame, final Rectangle usableArea) {
+        final Dimension boardSize = frame.getContentPane().getSize();
+        final Dimension requestedSize = frame.getContentPane().getPreferredSize();
+        if (frame.getWidth() > usableArea.width || frame.getHeight() > usableArea.height ||
+                boardSize.width < requestedSize.width || boardSize.height < requestedSize.height) {
+            final CustomBoardLimits actualLimits = CustomBoardLimits.calculate(usableArea,
+                    frame.getWidth() - boardSize.width, frame.getHeight() - boardSize.height);
+            frame.dispose();
+            throw new IllegalArgumentException(actualLimits.sizeMessage());
+        }
+
+        frame.setLocation(usableArea.x + (usableArea.width - frame.getWidth()) / 2,
+                usableArea.y + (usableArea.height - frame.getHeight()) / 2);
+        frame.setVisible(true);
     }
 
     private void showFeedback(final JLabel feedback, final String message) {
