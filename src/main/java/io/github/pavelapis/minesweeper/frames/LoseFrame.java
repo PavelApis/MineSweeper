@@ -26,12 +26,7 @@ public class LoseFrame extends JFrame {
         losePanel.add(askLabel);
 
         final JButton answerYes = new JButton("Yes");
-        answerYes.addActionListener(actionEvent -> {
-            setVisible(false);
-            gameFrame.dispose();
-            dispose();
-            new WelcomeFrame();
-        });
+        answerYes.addActionListener(actionEvent -> gameFrame.replayAfterResult(this));
         losePanel.add(answerYes);
 
         final JButton answerNo = new JButton("No");

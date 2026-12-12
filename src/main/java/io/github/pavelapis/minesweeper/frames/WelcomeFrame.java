@@ -107,8 +107,10 @@ public class WelcomeFrame extends JFrame {
             if (difficulty == Difficulty.CUSTOM) {
                 startCustomGame(parseCustomDimension(rows), parseCustomDimension(columns), Integer.parseInt(mines));
             } else {
-                new GameFrame(new Minesweeper(Integer.parseInt(columns), Integer.parseInt(rows),
-                        Integer.parseInt(mines)));
+                final GraphicsConfiguration display = getGraphicsConfiguration();
+                final GameFrame frame = new GameFrame(new Minesweeper(difficulty.columns, difficulty.rows,
+                        difficulty.mines), display);
+                frame.showPreset(CustomBoardLimits.usableArea(display));
             }
             dispose();
         } catch (NumberFormatException exception) {
@@ -144,8 +146,10 @@ public class WelcomeFrame extends JFrame {
 
         final GraphicsConfiguration configuration = getGraphicsConfiguration();
         final Rectangle usableArea = CustomBoardLimits.usableArea(configuration);
-        final CustomBoardLimits limits = CustomBoardLimits.calculate(usableArea,
-                getWidth() - getContentPane().getWidth(), getHeight() - getContentPane().getHeight());
+        final GameFrame probe = new GameFrame(new Minesweeper(1, 1, 0), configuration);
+        final CustomBoardLimits limits = probe.getWidth() > usableArea.width ? new CustomBoardLimits(0, 0) :
+                customBoardLimits(probe, usableArea);
+        probe.dispose();
         if (!limits.fits(rows, columns)) {
             throw new IllegalArgumentException(limits.sizeMessage());
         }
@@ -154,19 +158,22 @@ public class WelcomeFrame extends JFrame {
     }
 
     private void showCustomGame(final GameFrame frame, final Rectangle usableArea) {
-        final Dimension boardSize = frame.getContentPane().getSize();
-        final Dimension requestedSize = frame.getContentPane().getPreferredSize();
+        final Dimension boardSize = frame.getBoard().getSize();
+        final Dimension requestedSize = frame.getBoard().getPreferredSize();
         if (frame.getWidth() > usableArea.width || frame.getHeight() > usableArea.height ||
                 boardSize.width < requestedSize.width || boardSize.height < requestedSize.height) {
-            final CustomBoardLimits actualLimits = CustomBoardLimits.calculate(usableArea,
-                    frame.getWidth() - boardSize.width, frame.getHeight() - boardSize.height);
+            final CustomBoardLimits actualLimits = customBoardLimits(frame, usableArea);
             frame.dispose();
             throw new IllegalArgumentException(actualLimits.sizeMessage());
         }
 
-        frame.setLocation(usableArea.x + (usableArea.width - frame.getWidth()) / 2,
-                usableArea.y + (usableArea.height - frame.getHeight()) / 2);
-        frame.setVisible(true);
+        frame.showCentered(usableArea);
+    }
+
+    private CustomBoardLimits customBoardLimits(final GameFrame frame, final Rectangle usableArea) {
+        final int horizontalInsets = frame.getWidth() - frame.getContentPane().getWidth();
+        final int verticalOverhead = frame.getHeight() - frame.getContentPane().getHeight();
+        return CustomBoardLimits.calculate(usableArea, horizontalInsets, verticalOverhead);
     }
 
     private void showFeedback(final JLabel feedback, final String message) {

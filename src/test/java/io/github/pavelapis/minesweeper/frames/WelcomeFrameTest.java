@@ -1,5 +1,6 @@
 package io.github.pavelapis.minesweeper.frames;
 
+import io.github.pavelapis.minesweeper.gameclasses.Minesweeper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -14,7 +15,7 @@ import javax.swing.*;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@SuppressWarnings({"PMD.BeanMembersShouldSerialize", "PMD.JUnitTestsShouldIncludeAssert"})
+@SuppressWarnings({"PMD.BeanMembersShouldSerialize", "PMD.JUnitTestsShouldIncludeAssert", "PMD.TooManyMethods"})
 class WelcomeFrameTest {
 
     private WelcomeFrame welcomeFrame;
@@ -27,7 +28,11 @@ class WelcomeFrameTest {
 
     @BeforeEach
     void createFrameAndGetComponents() throws InterruptedException, InvocationTargetException {
-        SwingUtilities.invokeAndWait(() -> welcomeFrame = new WelcomeFrame());
+        SwingUtilities.invokeAndWait(() -> bindControls(new WelcomeFrame()));
+    }
+
+    private void bindControls(final WelcomeFrame frame) {
+        welcomeFrame = frame;
         final JPanel introPanel = (JPanel) welcomeFrame.getContentPane().getComponent(0);
         final JPanel inputs = (JPanel) introPanel.getComponent(0);
         difficultyInput = (JComboBox<?>) inputs.getComponent(1);
@@ -45,7 +50,8 @@ class WelcomeFrameTest {
         SwingUtilities.invokeAndWait(() -> {
             welcomeFrame.dispose();
             Arrays.stream(Window.getWindows())
-                    .filter(window -> window instanceof GameFrame || window instanceof WinFrame ||
+                    .filter(window -> window instanceof WelcomeFrame || window instanceof GameFrame ||
+                            window instanceof WinFrame ||
                             window instanceof LoseFrame)
                     .forEach(Window::dispose);
         });
@@ -126,9 +132,7 @@ class WelcomeFrameTest {
             startGame.doClick(0);
 
             final Rectangle usableArea = CustomBoardLimits.usableArea(welcomeFrame.getGraphicsConfiguration());
-            final CustomBoardLimits limits = CustomBoardLimits.calculate(usableArea,
-                    welcomeFrame.getWidth() - welcomeFrame.getContentPane().getWidth(),
-                    welcomeFrame.getHeight() - welcomeFrame.getContentPane().getHeight());
+            final CustomBoardLimits limits = packedBoardLimits(usableArea);
             assertThat(feedback.getText()).isEqualTo(limits.sizeMessage());
             assertThat(welcomeFrame.isShowing()).isTrue();
             assertThat(rowInputField.getText()).isEqualTo(rows);
@@ -141,11 +145,43 @@ class WelcomeFrameTest {
             startGame.doClick(0);
 
             final GameFrame frame = assertGameStarted();
-            final Container board = (Container) frame.getContentPane().getComponent(0);
+            final Container board = frame.getBoard();
             assertGridDimensions(board, limits.maxRows(), limits.maxColumns());
             assertThat(board.getSize()).isEqualTo(new Dimension(limits.maxColumns() * 45, limits.maxRows() * 45));
             assertThat(usableArea.contains(frame.getBounds())).isTrue();
         });
+    }
+
+    @Test
+    void customHeightLimitAccountsForTheMenu() throws InterruptedException, InvocationTargetException {
+        SwingUtilities.invokeAndWait(() -> {
+            final Rectangle usableArea = CustomBoardLimits.usableArea(welcomeFrame.getGraphicsConfiguration());
+            final CustomBoardLimits limits = packedBoardLimits(usableArea);
+            difficultyInput.setSelectedIndex(3);
+            rowInputField.setText(Integer.toString(limits.maxRows() + 1));
+            columnInputField.setText("1");
+            minesInputField.setText("0");
+            startGame.doClick(0);
+
+            assertThat(feedback.getText()).isEqualTo(limits.sizeMessage());
+            assertThat(welcomeFrame.isShowing()).isTrue();
+
+            rowInputField.setText(Integer.toString(limits.maxRows()));
+            startGame.doClick(0);
+            final GameFrame frame = assertGameStarted();
+            assertThat(frame.getJMenuBar().isShowing()).isTrue();
+            assertThat(frame.getBoard().getComponent(0).getSize()).isEqualTo(new Dimension(45, 45));
+            assertThat(usableArea.contains(frame.getBounds())).isTrue();
+        });
+    }
+
+    private CustomBoardLimits packedBoardLimits(final Rectangle usableArea) {
+        final GameFrame probe = new GameFrame(new Minesweeper(1, 1, 0), welcomeFrame.getGraphicsConfiguration());
+        final Insets insets = probe.getInsets();
+        final int menuHeight = probe.getJMenuBar().getHeight();
+        probe.dispose();
+        return CustomBoardLimits.calculate(usableArea, insets.left + insets.right,
+                insets.top + insets.bottom + menuHeight);
     }
 
     @ParameterizedTest
@@ -155,7 +191,28 @@ class WelcomeFrameTest {
         SwingUtilities.invokeAndWait(() -> {
             difficultyInput.setSelectedIndex(index);
             startGame.doClick(0);
-            assertGridDimensions(assertGameStarted().getContentPane(), rows, columns);
+            assertGridDimensions(assertGameStarted().getBoard(), rows, columns);
+        });
+    }
+
+    @Test
+    void selectModeReturnsToOnePickerAndChangesDifficulty() throws InterruptedException, InvocationTargetException {
+        SwingUtilities.invokeAndWait(() -> {
+            startGame.doClick(0);
+            final GameFrame firstGame = assertGameStarted();
+            firstGame.getJMenuBar().getMenu(0).getItem(1).doClick(0);
+            assertThat(firstGame.isDisplayable()).isFalse();
+            final List<WelcomeFrame> pickers = Arrays.stream(Window.getWindows()).filter(WelcomeFrame.class::isInstance)
+                    .map(WelcomeFrame.class::cast).filter(Window::isShowing).toList();
+            assertThat(pickers).hasSize(1);
+            bindControls(pickers.get(0));
+            assertThat(difficultyInput.getSelectedItem()).hasToString("Easy");
+            difficultyInput.setSelectedIndex(1);
+            startGame.doClick(0);
+
+            final GameFrame secondGame = assertGameStarted();
+            assertGridDimensions(secondGame.getBoard(), 16, 16);
+            assertThat(secondGame.getJMenuBar().getMenu(0).getText()).isEqualTo("Game");
         });
     }
 
