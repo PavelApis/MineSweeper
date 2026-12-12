@@ -213,6 +213,9 @@ class WelcomeFrameTest {
             final GameFrame secondGame = assertGameStarted();
             assertGridDimensions(secondGame.getBoard(), 16, 16);
             assertThat(secondGame.getJMenuBar().getMenu(0).getText()).isEqualTo("Game");
+            assertThat(secondGame.getJMenuBar().getComponents())
+                    .anyMatch(component -> component instanceof JLabel label && label.isShowing() &&
+                            "Mines left: 40".equals(label.getText()));
         });
     }
 

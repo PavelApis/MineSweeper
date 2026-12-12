@@ -101,12 +101,35 @@ class MinesweeperTest {
         final Minesweeper game = new Minesweeper(1, 1, 0);
         final Cell cell = game.getCell(0, 0);
         assertThat(cell.getMark()).isEqualTo(CellMark.UNMARKED);
+        assertThat(game.getRemainingMines()).isZero();
         for (final CellMark expected : List.of(CellMark.FLAGGED, CellMark.QUESTIONED, CellMark.UNMARKED)) {
             assertThat(game.cycleMark(0, 0)).isTrue();
             assertThat(cell.getMark()).isEqualTo(expected);
             assertThat(cell.isOpened()).isFalse();
             assertThat(game.getLeftCellsToOpen()).isEqualTo(1);
+            assertThat(game.getRemainingMines()).isEqualTo(expected == CellMark.FLAGGED ? -1 : 0);
         }
+    }
+
+    @Test
+    void countsAllFlagsAndKeepsTheCountDuringReveals() {
+        final Minesweeper game = new Minesweeper(3, 1, 1);
+        final int safeColumn = game.getCell(0, 1).isMined() ? 0 : 1;
+        assertThat(game.getRemainingMines()).isEqualTo(1);
+
+        assertThat(game.cycleMark(0, safeColumn)).isTrue();
+        assertThat(game.getRemainingMines()).isZero();
+        assertThat(game.cycleMark(0, safeColumn + 1)).isTrue();
+        assertThat(game.getRemainingMines()).isEqualTo(-1);
+        assertThat(game.cycleMark(0, safeColumn)).isTrue();
+        assertThat(game.getRemainingMines()).isZero();
+        assertThat(game.cycleMark(0, safeColumn)).isTrue();
+        assertThat(game.getRemainingMines()).isZero();
+
+        assertThat(game.reveal(0, safeColumn)).containsExactly(game.getCell(0, safeColumn));
+        assertThat(game.getRemainingMines()).isZero();
+        assertThat(game.cycleMark(0, safeColumn)).isFalse();
+        assertThat(game.getRemainingMines()).isZero();
     }
 
     @Test
@@ -117,6 +140,7 @@ class MinesweeperTest {
         game.cycleMark(0, 0);
         game.cycleMark(0, 2);
         game.cycleMark(0, 2);
+        assertThat(game.getRemainingMines()).isEqualTo(-1);
 
         final List<Cell> opened = game.reveal(0, 1);
         assertThat(opened).hasSize(2).contains(questioned).contains(game.getCell(0, 1));
@@ -124,6 +148,7 @@ class MinesweeperTest {
         assertThat(questioned.getMark()).isEqualTo(CellMark.UNMARKED);
         assertThat(flagged.isOpened()).isFalse();
         assertThat(flagged.getMark()).isEqualTo(CellMark.FLAGGED);
+        assertThat(game.getRemainingMines()).isEqualTo(-1);
         assertThat(game.getLeftCellsToOpen()).isEqualTo(1);
         assertThat(game.isGameInProgress()).isTrue();
     }
