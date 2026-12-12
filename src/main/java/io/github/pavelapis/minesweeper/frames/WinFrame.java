@@ -25,12 +25,7 @@ public class WinFrame extends JFrame {
         winPanel.add(askLabel);
 
         final JButton answerYes = new JButton("Yes");
-        answerYes.addActionListener(actionEvent -> {
-            setVisible(false);
-            gameFrame.dispose();
-            dispose();
-            new WelcomeFrame();
-        });
+        answerYes.addActionListener(actionEvent -> gameFrame.replayAfterResult(this));
         winPanel.add(answerYes);
 
         final JButton answerNo = new JButton("No");
