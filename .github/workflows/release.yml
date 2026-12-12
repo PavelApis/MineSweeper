@@ -1,0 +1,170 @@
+name: Release MineSweeper
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Version increment
+        type: choice
+        default: patch
+        required: true
+        options:
+          - patch
+          - minor
+          - major
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    name: Calculate release version
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Find next version
+        id: version
+        shell: pwsh
+        env:
+          BUMP: ${{ inputs.bump }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $pom = [xml](Get-Content -Raw -LiteralPath pom.xml)
+          $baseline = [version]($pom.project.version -replace '-SNAPSHOT$')
+          $latestTag = git tag --list |
+            Where-Object { $_ -cmatch '^v?(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$' } |
+            ForEach-Object { [version]($_ -creplace '^v') } |
+            Sort-Object -Descending |
+            Select-Object -First 1
+          if ($latestTag -gt $baseline) {
+            $baseline = $latestTag
+          }
+
+          $patch = [Math]::Max(0, $baseline.Build)
+          $version = switch ($env:BUMP) {
+            'patch' { [version]::new($baseline.Major, $baseline.Minor, $patch + 1) }
+            'minor' { [version]::new($baseline.Major, $baseline.Minor + 1, 0) }
+            'major' { [version]::new($baseline.Major + 1, 0, 0) }
+            default { throw "Unknown version increment: $env:BUMP" }
+          }
+
+          "version=$version" >> $env:GITHUB_OUTPUT
+          Write-Host "Release version $version"
+
+  package:
+    name: Package ${{ matrix.platform }}
+    needs: version
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2025
+            platform: windows-x64
+            extension: zip
+          - os: ubuntu-24.04
+            platform: ubuntu-x64
+            extension: tar.gz
+          - os: macos-15-intel
+            platform: macos-x64
+            extension: zip
+          - os: macos-15
+            platform: macos-arm64
+            extension: zip
+    env:
+      RELEASE_VERSION: ${{ needs.version.outputs.version }}
+      ARCHIVE: target/MineSweeper-v${{ needs.version.outputs.version }}-${{ matrix.platform }}.${{ matrix.extension }}
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+          problem-matcher: true
+      - name: Set Maven version and verify
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $pomPath = (Resolve-Path -LiteralPath pom.xml).Path
+          $pom = [xml]::new()
+          $pom.PreserveWhitespace = $true
+          $pom.Load($pomPath)
+          $pom.project.version = $env:RELEASE_VERSION
+          $pom.Save($pomPath)
+
+          if ($IsLinux) {
+            xvfb-run -a mvn -B -ntp verify
+          } else {
+            mvn -B -ntp verify
+          }
+      - name: Package portable application
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $jar = "minesweeper-$env:RELEASE_VERSION.jar"
+          $inputDirectory = 'target/release-input'
+          $imageDirectory = 'target/release-image'
+
+          New-Item -ItemType Directory -Path $inputDirectory, $imageDirectory | Out-Null
+          Copy-Item -LiteralPath "target/$jar" -Destination $inputDirectory
+          jpackage --type app-image --name MineSweeper --input $inputDirectory `
+            --dest $imageDirectory --main-jar $jar --app-version $env:RELEASE_VERSION
+          Copy-Item -LiteralPath LICENSE.txt -Destination $imageDirectory
+
+          if ($IsMacOS) {
+            ditto -c -k --sequesterRsrc $imageDirectory $env:ARCHIVE
+          } elseif ($IsWindows) {
+            tar.exe -a -cf $env:ARCHIVE -C $imageDirectory MineSweeper LICENSE.txt
+          } else {
+            tar -czf $env:ARCHIVE -C $imageDirectory MineSweeper LICENSE.txt
+          }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: minesweeper-${{ needs.version.outputs.version }}-${{ matrix.platform }}
+          path: ${{ env.ARCHIVE }}
+          if-no-files-found: error
+          overwrite: true
+          compression-level: 0
+
+  publish:
+    name: Publish GitHub Release
+    needs: [version, package]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      # Pin actions in this job because they have repository write access.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: minesweeper-${{ needs.version.outputs.version }}-*
+          path: releases
+          merge-multiple: true
+      - name: Tag and publish all packages
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: v${{ needs.version.outputs.version }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $assets = @(Get-ChildItem -LiteralPath releases -Filter "MineSweeper-$env:RELEASE_TAG-*" -File).FullName
+          if ($assets.Count -ne 4) {
+            throw "Expected four release archives for $env:RELEASE_TAG, found $($assets.Count)."
+          }
+
+          git push origin "${env:GITHUB_SHA}:refs/tags/$env:RELEASE_TAG"
+          gh release create $env:RELEASE_TAG --verify-tag --title "MineSweeper $env:RELEASE_TAG" --generate-notes @assets
