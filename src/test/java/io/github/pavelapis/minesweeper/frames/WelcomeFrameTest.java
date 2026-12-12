@@ -52,54 +52,63 @@ class WelcomeFrameTest {
     }
 
     @Test
-    void startsOnEasy() {
-        assertThat(difficultyInput.getSelectedItem()).hasToString("Easy");
-        assertThat(rowInputField.getText()).isEqualTo("10");
-        assertThat(columnInputField.getText()).isEqualTo("10");
-        assertThat(minesInputField.getText()).isEqualTo("10");
+    void startsOnEasy() throws InterruptedException, InvocationTargetException {
+        SwingUtilities.invokeAndWait(() -> {
+            assertThat(difficultyInput.getSelectedItem()).hasToString("Easy");
+            assertThat(rowInputField.getText()).isEqualTo("10");
+            assertThat(columnInputField.getText()).isEqualTo("10");
+            assertThat(minesInputField.getText()).isEqualTo("10");
+        });
     }
 
     @ParameterizedTest
     @CsvSource({"0, Easy, 10, 10, 10", "1, Medium, 16, 16, 40", "2, Hard, 16, 30, 99"})
     void presetsFillAndLockFields(final int index, final String name, final String rows,
-                                  final String columns, final String mines) {
-        difficultyInput.setSelectedIndex(3);
-        difficultyInput.setSelectedIndex(index);
-
-        assertThat(difficultyInput.getSelectedItem()).hasToString(name);
-        assertThat(rowInputField.getText()).isEqualTo(rows);
-        assertThat(columnInputField.getText()).isEqualTo(columns);
-        assertThat(minesInputField.getText()).isEqualTo(mines);
-        assertThat(rowInputField.isEditable()).isFalse();
-        assertThat(columnInputField.isEditable()).isFalse();
-        assertThat(minesInputField.isEditable()).isFalse();
-    }
-
-    @Test
-    void customUnlocksTheCurrentValues() {
-        difficultyInput.setSelectedIndex(2);
-        difficultyInput.setSelectedIndex(3);
-
-        assertThat(difficultyInput.getSelectedItem()).hasToString("Custom");
-        assertThat(rowInputField.isEditable()).isTrue();
-        assertThat(columnInputField.isEditable()).isTrue();
-        assertThat(minesInputField.isEditable()).isTrue();
-        assertThat(rowInputField.getText()).isEqualTo("16");
-        assertThat(columnInputField.getText()).isEqualTo("30");
-        assertThat(minesInputField.getText()).isEqualTo("99");
-    }
-
-    @Test
-    void testWrongStartParameters() throws InterruptedException, InvocationTargetException {
+                                  final String columns, final String mines)
+            throws InterruptedException, InvocationTargetException {
         SwingUtilities.invokeAndWait(() -> {
             difficultyInput.setSelectedIndex(3);
-            columnInputField.setText("");
-            startGame.doClick(0);
-            assertThat(feedback.getText()).isEqualTo("Enter whole numbers for rows, columns, and mines.");
+            difficultyInput.setSelectedIndex(index);
 
-            columnInputField.setText("-2147483649");
+            assertThat(difficultyInput.getSelectedItem()).hasToString(name);
+            assertThat(rowInputField.getText()).isEqualTo(rows);
+            assertThat(columnInputField.getText()).isEqualTo(columns);
+            assertThat(minesInputField.getText()).isEqualTo(mines);
+            assertThat(rowInputField.isEditable()).isFalse();
+            assertThat(columnInputField.isEditable()).isFalse();
+            assertThat(minesInputField.isEditable()).isFalse();
+        });
+    }
+
+    @Test
+    void customUnlocksTheCurrentValues() throws InterruptedException, InvocationTargetException {
+        SwingUtilities.invokeAndWait(() -> {
+            difficultyInput.setSelectedIndex(2);
+            difficultyInput.setSelectedIndex(3);
+
+            assertThat(difficultyInput.getSelectedItem()).hasToString("Custom");
+            assertThat(rowInputField.isEditable()).isTrue();
+            assertThat(columnInputField.isEditable()).isTrue();
+            assertThat(minesInputField.isEditable()).isTrue();
+            assertThat(rowInputField.getText()).isEqualTo("16");
+            assertThat(columnInputField.getText()).isEqualTo("30");
+            assertThat(minesInputField.getText()).isEqualTo("99");
+        });
+    }
+
+    @ParameterizedTest
+    @CsvSource({"7, '', 'Enter whole numbers for rows, columns, and mines.'",
+        "7, 4.5, 'Enter whole numbers for rows, columns, and mines.'",
+        "0, 9, Number of rows must be more than 0.",
+        "7, -2147483649, Number of columns must be more than 0."})
+    void rejectsInvalidDimensions(final String rows, final String columns, final String message)
+            throws InterruptedException, InvocationTargetException {
+        SwingUtilities.invokeAndWait(() -> {
+            difficultyInput.setSelectedIndex(3);
+            rowInputField.setText(rows);
+            columnInputField.setText(columns);
             startGame.doClick(0);
-            assertThat(feedback.getText()).isEqualTo("Number of columns must be more than 0.");
+            assertThat(feedback.getText()).isEqualTo(message);
             assertThat(welcomeFrame.isShowing()).isTrue();
             assertThat(Window.getWindows()).noneMatch(window -> window instanceof GameFrame && window.isDisplayable());
         });

@@ -14,8 +14,8 @@ class CustomBoardLimitsTest {
     private static final int FRAME_HEIGHT = 40;
 
     @ParameterizedTest
-    @CsvSource({"30, 1, true", "1, 56, true", "30, 56, true", "31, 56, false", "30, 57, false",
-        "100, 100, false", "2147483647, 2147483647, false"})
+    @CsvSource({"30, 1, true", "1, 56, true", "30, 56, true", "0, 1, false", "1, 0, false",
+        "31, 56, false", "30, 57, false", "100, 100, false", "2147483647, 2147483647, false"})
     void acceptsBothMaximumDimensionsTogether(final int rows, final int columns, final boolean expected) {
         final CustomBoardLimits limits = CustomBoardLimits.calculate(new Rectangle(2_540, 1_390),
                 FRAME_WIDTH, FRAME_HEIGHT);
@@ -36,9 +36,10 @@ class CustomBoardLimitsTest {
         assertThat(smallerLimits.fits(10, 10)).isFalse();
     }
 
-    @Test
-    void rejectsBoardsIfEitherAxisCannotFitOneTile() {
-        final CustomBoardLimits limits = CustomBoardLimits.calculate(new Rectangle(64, 1_660),
+    @ParameterizedTest
+    @CsvSource({"64, 1660", "2540, 84"})
+    void rejectsBoardsIfEitherAxisCannotFitOneTile(final int width, final int height) {
+        final CustomBoardLimits limits = CustomBoardLimits.calculate(new Rectangle(width, height),
                 FRAME_WIDTH, FRAME_HEIGHT);
 
         assertThat(limits.fits(1, 1)).isFalse();
