@@ -186,10 +186,16 @@ class GameFrameTest {
     void oversizedPresetScrollsToTheLastTile() throws InterruptedException, InvocationTargetException {
         SwingUtilities.invokeAndWait(() -> {
             final GameFrame frame = new GameFrame(new Minesweeper(30, 16, 99), null);
-            final Rectangle usableArea = new Rectangle(10, 20, 520, 380);
+            final Rectangle screenArea = CustomBoardLimits.usableArea(frame.getGraphicsConfiguration());
+            // Simulate a smaller display inside the real work area so the OS can honor the window bounds.
+            final Rectangle usableArea = new Rectangle(Math.min(520, screenArea.width),
+                    Math.min(380, screenArea.height));
+            usableArea.setLocation(screenArea.x + (screenArea.width - usableArea.width) / 2,
+                    screenArea.y + (screenArea.height - usableArea.height) / 2);
             frame.showPreset(usableArea);
 
-            assertThat(usableArea.contains(frame.getBounds())).isTrue();
+            assertThat(usableArea.contains(frame.getBounds()))
+                    .as("preset window %s fits in %s", frame.getBounds(), usableArea).isTrue();
             final JScrollPane scrollPane = (JScrollPane) frame.getContentPane();
             assertThat(scrollPane.getHorizontalScrollBar().isShowing()).isTrue();
             assertThat(scrollPane.getVerticalScrollBar().isShowing()).isTrue();
